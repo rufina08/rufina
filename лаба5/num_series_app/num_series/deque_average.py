@@ -47,7 +47,7 @@ def simple_moving_average_deque(
     for i, x in enumerate(data):
         if len(buf) == window:
             running -= buf[0]      #сначала вычитаем старый элемент, пока он не вытеснен
-        buf.append(x)               #добавляем новый 
+        buf.append(x)               #добавляем новый элемент
         running += x                   #прибавляем новый к сумме
         if i >= window - 1:
             result.append(running / window)
