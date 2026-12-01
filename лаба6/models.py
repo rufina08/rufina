@@ -29,7 +29,7 @@ def _load_dicts():
 
 
 DICTS = _load_dicts()          # {"products": set(...), ...} — пополняемые словари
-PRODUCTS = DICTS["products"]   # ссылки на множества (не копии!)
+PRODUCTS = DICTS["products"]   # имена оставлены для обратной совместимости
 STATUSES = DICTS["statuses"]
 TRANSPORT = DICTS["transports"]
 
