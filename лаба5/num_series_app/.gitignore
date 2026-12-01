@@ -1,0 +1,15 @@
+# Кэш Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Кэш pytest
+.pytest_cache/
+
+# Виртуальное окружение
+venv/
+.venv/
+
+# Настройки редакторов кода
+.vscode/
+.idea/

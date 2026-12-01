@@ -105,8 +105,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         data, source = obtain_series(args)
     except ValueError as err:
-        print(f"Ошибка получения ряда: {err}", file=sys.stderr)
-        return 1
+        print(f"Ошибка получения ряда: {err}", file=sys.stderr) #ошибка в поток stderr
+        return 1                                                #ненулевой код возврата
 
     if args.save:
         try:
@@ -133,7 +133,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"Ошибка анализа: {err}", file=sys.stderr)
         return 1
 
-    print("=" * 65)
+    print("=" * 65)           #код 0 при успешном выполнении
     print(f"Источник данных: {source}")
     print("-" * 65)
     print_stats(stats)
