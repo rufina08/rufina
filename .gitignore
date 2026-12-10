@@ -4,3 +4,7 @@
 venv/
 .venv/
 .vscode/
+shipments_test.json
+dicts.json
+shipments.json
+summary.json
