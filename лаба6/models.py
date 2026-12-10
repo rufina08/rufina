@@ -59,25 +59,16 @@ def add_reference(name, value):
     return True
 
 
-def remove_reference(name, value, reg):
-    """Задание 5.2 № 1: удаление значения из справочника с проверкой ссылок."""
+def remove_reference(name, value):
+    # Слой справочника: убирает значение из DICTS и пишет dicts.json.
+    # Ссылки записей НЕ трогает — это слой индексов (Registry.remove_reference).
     if name not in DICTS:
         raise KeyError(f"нет такого справочника: {name!r}")
     if value not in DICTS[name]:
-        return False, "такого значения нет в справочнике"
-
-    if name == "products" and value in reg.by_product:
-        return False, f"отказ: используется в отгрузках {sorted(reg.by_product[value])}"
-    if name == "statuses" and value in reg.by_status:
-        return False, f"отказ: используется в отгрузках {sorted(reg.by_status[value])}"
-    if name == "transports":
-        used = [sid for sid, r in reg.records.items() if r["transport"] == value]
-        if used:
-            return False, f"отказ: используется в отгрузках {sorted(used)}"
-
-    DICTS[name].remove(value)
+        return False
+    DICTS[name].discard(value)
     _save_dicts()
-    return True, "удалено"
+    return True
 
 
 def make_shipment(shipment_id, date, product, volume, destination,

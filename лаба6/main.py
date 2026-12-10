@@ -1,21 +1,11 @@
 """Консольное меню диспетчерской."""
 
 import argparse
-import json
-import os
-from models import (
-    make_shipment,
-    add_reference,
-    remove_reference,
-    DICTS,
-    PRODUCTS,
-    STATUSES,
-    TRANSPORT,
-)
+from models import make_shipment, add_reference, DICTS, PRODUCTS, STATUSES, TRANSPORT
 from storage import Registry
 from search import multi
-from sorting import sort_ids, sort_by_keys
-from report import table, summary
+from sorting import sort_by_keys
+from report import table, summary, export_summary
 
 
 def seed(reg):
@@ -60,13 +50,13 @@ def cmd_delete(reg):
     try:
         sid = int(ask("ID для удаления: "))
     except ValueError:
-        print("ID — целое число")
+        print("ID - целое число")
         return
     print("удалено" if reg.delete(sid) else "такого ID нет")
 
 
 def cmd_list_all(reg):
-    ids = sort_ids(reg, reg.all_ids(), "date")
+    ids = sort_by_keys(reg, reg.all_ids(), "date")
     print(table(reg, ids) if ids else "реестр пуст")
     print(f"записей: {len(ids)}")
 
@@ -87,64 +77,70 @@ def cmd_add_ref(reg):
 
 
 def cmd_remove_ref(reg):
-    """Команда 8 (задание 5.2 № 1): удаление значения из справочника."""
+    """Команда 8: удаление значения из справочника."""
     name = ask("Справочник (products/statuses/transports): ")
-    value = ask("Значение для удаления: ")
+    if name not in DICTS:
+        print("нет такого справочника")
+        return
+    value = ask("Значение: ")
     try:
-        _, msg = remove_reference(name, value, reg)
-        print(msg)
+        ok, reason = reg.remove_reference(name, value)
     except KeyError as exc:
         print(f"ошибка: {exc}")
+        return
+    print("удалено" if ok else f"отказ: {reason}")
 
 
 def cmd_edit(reg):
-    """Команда 9 (задание 5.2 № 2): редактирование записи с обновлением индексов."""
+    """Команда 9: редактирование записи."""
     try:
-        sid = int(ask("ID для редактирования: "))
+        sid = int(ask("ID записи: "))
     except ValueError:
-        print("ID — целое число")
+        print("ID - целое число")
         return
-
     rec = reg.get(sid)
     if rec is None:
-        print("такого ID нет")
+        print("запись не найдена")
         return
-
-    print("Нажмите Enter, чтобы оставить текущее значение.")
+    fields = {}
+    fields["date"] = ask(f"Дата [{rec['date']}]: ") or rec["date"]
+    fields["product"] = ask(f"Продукт [{rec['product']}]: ") or rec["product"]
+    vol = ask(f"Объём [{rec['volume']}]: ") or str(rec["volume"])
     try:
-        date = ask(f"Дата [{rec['date']}]: ") or rec["date"]
-        product = ask(f"Продукт [{rec['product']}]: ") or rec["product"]
-        vol_raw = ask(f"Объём, т [{rec['volume']}]: ")
-        volume = float(vol_raw) if vol_raw else rec["volume"]
-        dest = ask(f"Пункт назначения [{rec['destination']}]: ") or rec["destination"]
-        transport = ask(f"Транспорт [{rec['transport']}]: ") or rec["transport"]
-        status = ask(f"Статус [{rec['status']}]: ") or rec["status"]
-
-        reg.edit(
+        fields["volume"] = float(vol)
+    except ValueError:
+        print("объём должен быть числом")
+        return
+    fields["destination"] = ask(f"Пункт назначения [{rec['destination']}]: ") or rec["destination"]
+    fields["transport"] = ask(f"Транспорт [{rec['transport']}]: ") or rec["transport"]
+    fields["status"] = ask(f"Статус [{rec['status']}]: ") or rec["status"]
+    try:
+        new_rec = make_shipment(
             sid,
-            date=date,
-            product=product,
-            volume=volume,
-            destination=dest,
-            transport=transport,
-            status=status,
+            fields["date"],
+            fields["product"],
+            fields["volume"],
+            fields["destination"],
+            fields["transport"],
+            fields["status"],
         )
-        print("запись обновлена")
     except (ValueError, KeyError) as exc:
         print(f"ошибка: {exc}")
+        return
+    reg.edit(sid, **{k: v for k, v in new_rec.items() if k != "id"})
+    print("запись обновлена")
 
 
-def cmd_export_summary(reg):
-    """Команда 10 (задание 5.2 № 4): экспорт сводки в summary.json."""
+def cmd_export(reg):
+    """Команда 0: экспорт сводки в summary.json."""
     ids = reg.all_ids()
     if not ids:
-        print("отказ: реестр пуст, файл summary.json не создан")
+        print("реестр пуст — экспорт отклонён")
         return
-    s = summary(reg, ids)
-    out_path = os.path.join(os.path.dirname(os.path.abspath(reg.path)), "summary.json")
-    with open(out_path, "w", encoding="utf-8") as fh:
-        json.dump(s, fh, ensure_ascii=False, indent=2)
-    print(f"сводка сохранена в {out_path}")
+    if export_summary(reg, ids):
+        print("сводка записана в summary.json")
+    else:
+        print("не удалось записать сводку")
 
 
 def cmd_search(reg):
@@ -170,7 +166,7 @@ def cmd_search(reg):
         volume_lo=vol_lo,
         volume_hi=vol_hi,
     )
-    ids = sort_ids(reg, ids, "date")
+    ids = sort_by_keys(reg, ids, "date")
     print(table(reg, ids) if ids else "ничего не найдено")
     print(f"записей: {len(ids)}")
 
@@ -231,9 +227,9 @@ def main():
         "6": ("Сводка", cmd_summary),
         "7": ("Пополнить справочник (products/statuses/transports)", cmd_add_ref),
         "8": ("Удалить значение из справочника", cmd_remove_ref),
-        "9": ("Редактировать отгрузку", cmd_edit),
-        "10": ("Экспортировать сводку в summary.json", cmd_export_summary),
-        "0": ("Выход", None),
+        "9": ("Редактировать запись", cmd_edit),
+        "0": ("Экспорт сводки (summary.json)", cmd_export),
+        "q": ("Выход", None),
     }
 
     while True:
@@ -241,7 +237,7 @@ def main():
         for k, (label, _) in menu.items():
             print(f"  {k}. {label}")
         choice = input("> ").strip()
-        if choice == "0":
+        if choice == "q":
             break
         _, fn = menu.get(choice, (None, None))
         if fn is None:
@@ -252,3 +248,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

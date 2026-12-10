@@ -12,13 +12,18 @@ def by_product(reg, value):
     return set(reg.by_product.get(value, ()))
 
 
+def by_destination_exact(reg, value):
+    # Точный индекс «значение -> множество id»: один dict.get, O(1).
+    return set(reg.by_destination.get(value, ()))
+
+
 def by_destination(reg, value):
-    """Задание 5.2 № 3: поиск по подстроке пункта назначения (проход по records)."""
-    sub = value.lower()
-    return {
-        sid for sid, rec in reg.records.items()
-        if sub in rec["destination"].lower()
-    }
+    # Подстрока пункта назначения (5.2 №3). Поиск без учёта регистра.
+    needle = value.strip().lower()
+    if not needle:
+        return set()
+    return {sid for sid, rec in reg.records.items()
+            if needle in rec["destination"].lower()}
 
 
 def by_status(reg, value):
@@ -48,7 +53,7 @@ def multi(reg, *, product=None, destination=None, status=None,
     if product:
         sets.append(by_product(reg, product))
     if destination:
-        sets.append(by_destination(reg, destination))
+        sets.append(by_destination(reg, destination))  # подстрока, O(n)
     if status:
         sets.append(by_status(reg, status))
     if date_from is not None or date_to is not None:
@@ -56,5 +61,7 @@ def multi(reg, *, product=None, destination=None, status=None,
     if volume_lo is not None or volume_hi is not None:
         sets.append(by_volume_range(reg, volume_lo or 0, volume_hi or 1e18))
     return _intersect(sets)
+
+
 
 
