@@ -4,6 +4,7 @@
 а не в коде: пополнение через add_reference() пишет на диск и сразу меняет
 проверку в make_shipment, перезапуск не нужен.
 """
+
 import json
 import os
 
@@ -36,6 +37,16 @@ TRANSPORT = DICTS["transports"]
 DATE_FMT = "%Y-%m-%d"
 
 
+def _save_dicts():
+    with open(DICT_PATH, "w", encoding="utf-8") as fh:
+        json.dump(
+            {k: sorted(v) for k, v in DICTS.items()},
+            fh,
+            ensure_ascii=False,
+            indent=2,
+        )
+
+
 def add_reference(name, value):
     """Пополнение справочника: значение в множество + сохранение на диск.
     Возвращает True, если значение действительно новое."""
@@ -44,14 +55,29 @@ def add_reference(name, value):
     if value in DICTS[name]:
         return False
     DICTS[name].add(value)
-    with open(DICT_PATH, "w", encoding="utf-8") as fh:
-        json.dump(
-            {k: sorted(v) for k, v in DICTS.items()},
-            fh,
-            ensure_ascii=False,
-            indent=2,
-        )
+    _save_dicts()
     return True
+
+
+def remove_reference(name, value, reg):
+    """Задание 5.2 № 1: удаление значения из справочника с проверкой ссылок."""
+    if name not in DICTS:
+        raise KeyError(f"нет такого справочника: {name!r}")
+    if value not in DICTS[name]:
+        return False, "такого значения нет в справочнике"
+
+    if name == "products" and value in reg.by_product:
+        return False, f"отказ: используется в отгрузках {sorted(reg.by_product[value])}"
+    if name == "statuses" and value in reg.by_status:
+        return False, f"отказ: используется в отгрузках {sorted(reg.by_status[value])}"
+    if name == "transports":
+        used = [sid for sid, r in reg.records.items() if r["transport"] == value]
+        if used:
+            return False, f"отказ: используется в отгрузках {sorted(used)}"
+
+    DICTS[name].remove(value)
+    _save_dicts()
+    return True, "удалено"
 
 
 def make_shipment(shipment_id, date, product, volume, destination,
@@ -74,3 +100,4 @@ def make_shipment(shipment_id, date, product, volume, destination,
         "transport": transport,
         "status": status,
     }
+

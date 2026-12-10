@@ -13,7 +13,12 @@ def by_product(reg, value):
 
 
 def by_destination(reg, value):
-    return set(reg.by_destination.get(value, ()))
+    """Задание 5.2 № 3: поиск по подстроке пункта назначения (проход по records)."""
+    sub = value.lower()
+    return {
+        sid for sid, rec in reg.records.items()
+        if sub in rec["destination"].lower()
+    }
 
 
 def by_status(reg, value):
@@ -51,3 +56,5 @@ def multi(reg, *, product=None, destination=None, status=None,
     if volume_lo is not None or volume_hi is not None:
         sets.append(by_volume_range(reg, volume_lo or 0, volume_hi or 1e18))
     return _intersect(sets)
+
+

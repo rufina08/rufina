@@ -1,6 +1,8 @@
 """Реестр отгрузок: словарь записей + словари-индексы."""
+
 import json
 import os
+from models import make_shipment
 
 
 class Registry:
@@ -62,6 +64,26 @@ class Registry:
         self._index_add(rec)
         self.save()
 
+    def edit(self, shipment_id, **fields):
+        """Задание 5.2 № 2: редактирование записи с обновлением индексов."""
+        rec = self.records.get(shipment_id)
+        if rec is None:
+            raise KeyError(f"отгрузка id={shipment_id} не найдена")
+
+        updated = make_shipment(
+            shipment_id,
+            fields.get("date", rec["date"]),
+            fields.get("product", rec["product"]),
+            fields.get("volume", rec["volume"]),
+            fields.get("destination", rec["destination"]),
+            fields.get("transport", rec["transport"]),
+            fields.get("status", rec["status"]),
+        )
+        self._index_remove(rec)
+        self.records[shipment_id] = updated
+        self._index_add(updated)
+        self.save()
+
     def delete(self, shipment_id):
         rec = self.records.pop(shipment_id, None)
         if rec is not None:
@@ -74,3 +96,4 @@ class Registry:
 
     def all_ids(self):
         return set(self.records)
+
