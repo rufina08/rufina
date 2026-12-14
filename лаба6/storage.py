@@ -14,21 +14,16 @@ class Registry:
         self.by_status = {}
         self.load()
 
-    # --- индексы ---------------------------------------------------------
     def _index_add(self, rec):
-        for index, field in (
-            (self.by_product, "product"),
-            (self.by_destination, "destination"),
-            (self.by_status, "status"),
-        ):
+        for index, field in ((self.by_product, "product"),
+                             (self.by_destination, "destination"),
+                             (self.by_status, "status")):
             index.setdefault(rec[field], set()).add(rec["id"])
 
     def _index_remove(self, rec):
-        for index, field in (
-            (self.by_product, "product"),
-            (self.by_destination, "destination"),
-            (self.by_status, "status"),
-        ):
+        for index, field in ((self.by_product, "product"),
+                             (self.by_destination, "destination"),
+                             (self.by_status, "status")):
             ids = index.get(rec[field])
             if ids is not None:
                 ids.discard(rec["id"])
@@ -42,7 +37,6 @@ class Registry:
         for rec in self.records.values():
             self._index_add(rec)
 
-    # --- персистентность -------------------------------------------------
     def load(self):
         if not os.path.exists(self.path):
             return
@@ -55,7 +49,6 @@ class Registry:
         with open(self.path, "w", encoding="utf-8") as fh:
             json.dump(self.records, fh, ensure_ascii=False, indent=2)
 
-    # --- операции --------------------------------------------------------
     def next_id(self):
         return max(self.records, default=0) + 1
 
@@ -64,21 +57,27 @@ class Registry:
         self._index_add(rec)
         self.save()
 
+    def delete(self, shipment_id):
+        rec = self.records.pop(shipment_id, None)
+        if rec is not None:
+            self._index_remove(rec)
+            self.save()
+        return rec is not None
+
     def edit(self, shipment_id, **fields):
-        # Меню 9. Смена индексированного поля:
-        # _index_remove по старым значениям -> обновить поля -> _index_add по новым -> save.
+        """Снять старые ссылки -> обновить поля -> добавить новые -> save."""
         rec = self.records.get(shipment_id)
         if rec is None or not fields:
             return rec is not None
-        self._index_remove(rec)      # старые значения
+        self._index_remove(rec)
         for k, v in fields.items():
             rec[k] = v
-        self._index_add(rec)         # новые значения
+        self._index_add(rec)
         self.save()
         return True
 
     def remove_reference(self, name, value):
-        # Меню 8. Отказ с текстом причины при наличии ссылок.
+        """Проверка ссылок в реестре перед удалением значения из справочника."""
         if name not in DICTS:
             raise KeyError(f"нет такого справочника: {name!r}")
         used = []
@@ -96,15 +95,8 @@ class Registry:
                 used.append(f"records: {count} записей (индекса нет)")
         if used:
             return False, "значение используется — " + "; ".join(used)
-        ok = remove_reference(name, value)  # models: диск, не индексы
+        ok = remove_reference(name, value)
         return ok, "" if ok else "значения нет в справочнике"
-
-    def delete(self, shipment_id):
-        rec = self.records.pop(shipment_id, None)
-        if rec is not None:
-            self._index_remove(rec)
-            self.save()
-        return rec is not None
 
     def get(self, shipment_id):
         return self.records.get(shipment_id)

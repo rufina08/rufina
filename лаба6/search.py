@@ -1,4 +1,4 @@
-"""Поиск: один критерий — словарь-индекс, несколько — пересечение множеств."""
+"""Поиск: один критерий — словарь-индекс или проход, несколько — пересечение множеств."""
 
 
 def _intersect(sets):
@@ -13,17 +13,14 @@ def by_product(reg, value):
 
 
 def by_destination_exact(reg, value):
-    # Точный индекс «значение -> множество id»: один dict.get, O(1).
     return set(reg.by_destination.get(value, ()))
 
 
 def by_destination(reg, value):
-    # Подстрока пункта назначения (5.2 №3). Поиск без учёта регистра.
-    needle = value.strip().lower()
+    needle = value.strip()
     if not needle:
         return set()
-    return {sid for sid, rec in reg.records.items()
-            if needle in rec["destination"].lower()}
+    return {sid for sid, rec in reg.records.items() if needle in rec["destination"]}
 
 
 def by_status(reg, value):
@@ -31,19 +28,17 @@ def by_status(reg, value):
 
 
 def by_date_range(reg, date_from, date_to):
-    ids = set()
-    for sid, rec in reg.records.items():
-        if date_from <= rec["date"] <= date_to:
-            ids.add(sid)
-    return ids
+    return {
+        sid for sid, rec in reg.records.items()
+        if date_from <= rec["date"] <= date_to
+    }
 
 
 def by_volume_range(reg, lo, hi):
-    ids = set()
-    for sid, rec in reg.records.items():
-        if lo <= rec["volume"] <= hi:
-            ids.add(sid)
-    return ids
+    return {
+        sid for sid, rec in reg.records.items()
+        if lo <= rec["volume"] <= hi
+    }
 
 
 def multi(reg, *, product=None, destination=None, status=None,
@@ -53,7 +48,7 @@ def multi(reg, *, product=None, destination=None, status=None,
     if product:
         sets.append(by_product(reg, product))
     if destination:
-        sets.append(by_destination(reg, destination))  # подстрока, O(n)
+        sets.append(by_destination(reg, destination))
     if status:
         sets.append(by_status(reg, status))
     if date_from is not None or date_to is not None:

@@ -3,6 +3,7 @@ import models
 from models import make_shipment
 from storage import Registry
 
+
 @pytest.fixture
 def reg(tmp_path, monkeypatch):
     """Изолированный реестр и справочники во временной директории."""

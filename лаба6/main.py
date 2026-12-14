@@ -70,7 +70,7 @@ def cmd_add_ref(reg):
     value = ask("Значение: ")
     try:
         added = add_reference(name, value)
-    except KeyError as exc:
+    except (ValueError, KeyError) as exc:
         print(f"ошибка: {exc}")
         return
     print("добавлено" if added else "уже есть")
@@ -248,4 +248,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 

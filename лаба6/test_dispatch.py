@@ -1,4 +1,5 @@
-# Тесты без pytest: только assert и счётчик. Запуск: python test_dispatch.py
+"""Тесты без pytest: только assert и счётчик. Запуск: python test_dispatch.py"""
+
 import json
 import os
 from models import make_shipment, add_reference, PRODUCTS
@@ -24,7 +25,7 @@ for date, product, volume, dest, transport, status in _demo:
 
 results = []
 
-# Ожидалось, что fn() бросит exc. Если нет или не тот тип — AssertionError.
+
 def raises(exc, fn):
     try:
         fn()
@@ -33,6 +34,7 @@ def raises(exc, fn):
     except Exception as other:
         raise AssertionError(f"ожидался {exc.__name__}, получен {other.__name__}: {other}") from other
     raise AssertionError(f"{exc.__name__} не поднят")
+
 
 def check(name, fn):
     try:
@@ -43,48 +45,56 @@ def check(name, fn):
     except Exception as exc:
         results.append((name, False, f"{type(exc).__name__}: {exc}"))
 
-def t01_multi_empty():                    # пересечение с пустым критерием
-    ids = multi(reg)                      # ни одного критерия: список множеств пуст
-    assert ids == set()
-    assert isinstance(ids, set)           # не None
 
-def t02_multi_one_criterion():            # None-старт, пустой критерий не участвует
+def t01_multi_empty():
+    ids = multi(reg)
+    assert ids == set()
+    assert isinstance(ids, set)
+
+
+def t02_multi_one_criterion():
     ids = multi(reg, status="в пути")
     assert ids == by_status(reg, "в пути") == {2}
     assert multi(reg, status="в пути", date_from=None, date_to=None) == ids
 
-def t03_copy_not_link():                  # by_product возвращает копию, не ссылку
+
+def t03_copy_not_link():
     ids = by_product(reg, "АИ-92")
     ids.add(999)
     assert 999 not in reg.by_product["АИ-92"]
     assert reg.by_product["АИ-92"] == {1}
 
-def t04_add_reference_twice():            # повторное пополнение — False, dicts.json не переписывается
+
+def t04_add_reference_twice():
     assert add_reference("products", "Керосин ТС-1") is True
     assert "Керосин ТС-1" in PRODUCTS
     assert add_reference("products", "Керосин ТС-1") is False
     raises(KeyError, lambda: add_reference("no_such", "x"))
 
-def t05_shipment_after_refill():          # пополнение работает без перезапуска
+
+def t05_shipment_after_refill():
     rec = make_shipment(reg.next_id(), "2026-11-30", "Керосин ТС-1", 1200,
                         "НПЗ Омск", "жд", "план")
     assert rec["product"] == "Керосин ТС-1"
     raises(ValueError, lambda: make_shipment(99, "2026-11-30", "Керосин ТС-2",
                                              100, "НПЗ Омск", "жд", "план"))
-    reg.add(rec)                          # id=6, ссылок на продукт в индексе ещё нет
+    reg.add(rec)
 
-def t06_destination_substring():          # 5.2 №3: проход по records (учитывая id=6 из t05)
+
+def t06_destination_substring():
     assert by_destination(reg, "Омск") == {1, 3, 6}
     assert by_destination(reg, "Войновка") == {2}
     assert by_destination(reg, "zzz") == set()
 
-def t08_volume_bounds():                  # до t07: не трогает реестр
+
+def t08_volume_bounds():
     raises(ValueError, lambda: make_shipment(99, "2026-11-30", "АИ-92", 0,
                                              "НПЗ Омск", "жд", "план"))
     raises(ValueError, lambda: make_shipment(99, "2026-11-30", "АИ-92", 100001,
                                              "НПЗ Омск", "жд", "план"))
 
-def t09_summary_full():                   # 6 записей, до удаления
+
+def t09_summary_full():
     ids = reg.all_ids()
     s = summary(reg, ids)
     assert sum(s["volume_by_product"].values()) == sum(s["volume_by_status"].values()) == 18700
@@ -93,37 +103,41 @@ def t09_summary_full():                   # 6 записей, до удален�
     with open("summary_test.json", encoding="utf-8") as fh:
         assert json.load(fh) == s
     os.remove("summary_test.json")
-    empty = Registry("shipments_empty_test.json")  # файла нет -> реестр пуст
+    empty = Registry("shipments_empty_test.json")
     assert export_summary(empty, set(), "summary_empty.json") is False
-    assert not os.path.exists("summary_empty.json")  # пустой файл не создан
+    assert not os.path.exists("summary_empty.json")
 
-def t10_persistence():                    # перечит с диска: те же записи и индексы
+
+def t10_persistence():
     r2 = Registry(TEST_JSON)
     assert r2.records == reg.records
     assert r2.by_product["Керосин ТС-1"] == {6}
     assert r2.by_product["АИ-92"] == {1}
 
-def t07_delete_last_id():                 # после t09/t10: сводка снята по полному набору
-    assert reg.delete(6) is True          # последний носитель значения
-    assert "Керосин ТС-1" not in reg.by_product  # ключ ИСЧЕЗ, не пустое множество
+
+def t07_delete_last_id():
+    assert reg.delete(6) is True
+    assert "Керосин ТС-1" not in reg.by_product
     assert by_product(reg, "Керосин ТС-1") == set()
     assert reg.by_product["АИ-92"] == {1}
 
-def t11_new_ops():                        # 5.2 №1–№4, №7: edit, remove_reference, export, binary_search
+
+def t11_new_ops():
     assert reg.edit(5, status="погрузка") is True
     assert 5 not in reg.by_status.get("план", set())
     assert 5 in reg.by_status["погрузка"]
     assert reg.records[5]["status"] == "погрузка"
     s = summary(reg, reg.all_ids())
-    assert s["volume_by_status"]["погрузка"] == 2700  # 1800 (id=3) + 900 (id=5)
-    ok, reason = reg.remove_reference("statuses", "доставлено")  # id=1 ссылается
+    assert s["volume_by_status"]["погрузка"] == 2700
+    ok, reason = reg.remove_reference("statuses", "доставлено")
     assert ok is False and "by_status" in reason
-    assert add_reference("products", "Тест-маркер") is True      # ссылок нет
+    assert add_reference("products", "Тест-маркер") is True
     ok, reason = reg.remove_reference("products", "Тест-маркер")
     assert ok is True and "Тест-маркер" not in PRODUCTS
     ids_sorted = sort_by_keys(reg, reg.all_ids(), "date")
     assert binary_search(reg, ids_sorted, "date", "2026-11-20") == 4
     assert binary_search(reg, ids_sorted, "date", "2026-12-31") is None
+
 
 for fn in (t01_multi_empty, t02_multi_one_criterion, t03_copy_not_link,
            t04_add_reference_twice, t05_shipment_after_refill, t06_destination_substring,
@@ -134,5 +148,6 @@ for fn in (t01_multi_empty, t02_multi_one_criterion, t03_copy_not_link,
 for name, ok, why in results:
     print(f"ok   {name}" if ok else f"FAIL {name} — {why}")
 print(f"пройдено {sum(1 for _, ok, _ in results if ok)} из {len(results)}")
+
 
 

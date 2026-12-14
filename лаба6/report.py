@@ -1,8 +1,8 @@
-"""Реестр (таблица) и сводка по отгрузкам."""
+"""Реестр (таблица), сводка на defaultdict и экспорт в summary.json."""
 
+from collections import defaultdict
 import json
 import os
-from collections import defaultdict
 
 
 def table(reg, ids, widths=(6, 12, 22, 10, 26, 9, 12)):
@@ -36,8 +36,7 @@ def summary(reg, ids):
 
 
 def export_summary(reg, ids, path=None):
-    # Меню 0 (5.2 №4). Пустой реестр -> False ДО открытия файла:
-    # пустой файл-огрызок не создаётся.
+    """Экспортирует сводку в JSON; на пустом наборе отказывает до открытия файла."""
     if not ids:
         return False
     if path is None:
@@ -45,4 +44,3 @@ def export_summary(reg, ids, path=None):
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(summary(reg, ids), fh, ensure_ascii=False, indent=2)
     return True
-

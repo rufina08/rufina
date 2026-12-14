@@ -5,11 +5,14 @@
 проверку в make_shipment, перезапуск не нужен.
 """
 
+from datetime import datetime
 import json
+import math
 import os
 
 FIELDS = ("id", "date", "product", "volume", "destination", "transport", "status")
 DICT_PATH = "dicts.json"
+DATE_FMT = "%Y-%m-%d"
 
 _DEFAULTS = {
     "products": [
@@ -30,11 +33,9 @@ def _load_dicts():
 
 
 DICTS = _load_dicts()          # {"products": set(...), ...} — пополняемые словари
-PRODUCTS = DICTS["products"]   # имена оставлены для обратной совместимости
+PRODUCTS = DICTS["products"]   # ссылки на множества внутри DICTS (не копии)
 STATUSES = DICTS["statuses"]
 TRANSPORT = DICTS["transports"]
-
-DATE_FMT = "%Y-%m-%d"
 
 
 def _save_dicts():
@@ -52,16 +53,19 @@ def add_reference(name, value):
     Возвращает True, если значение действительно новое."""
     if name not in DICTS:
         raise KeyError(f"нет такого справочника: {name!r}")
-    if value in DICTS[name]:
+    clean_val = value.strip() if isinstance(value, str) else ""
+    if not clean_val:
+        raise ValueError("значение справочника не может быть пустым")
+    if clean_val in DICTS[name]:
         return False
-    DICTS[name].add(value)
+    DICTS[name].add(clean_val)
     _save_dicts()
     return True
 
 
 def remove_reference(name, value):
-    # Слой справочника: убирает значение из DICTS и пишет dicts.json.
-    # Ссылки записей НЕ трогает — это слой индексов (Registry.remove_reference).
+    """Слой справочника: убирает значение из DICTS и пишет dicts.json.
+    Ссылки записей НЕ трогает — это слой индексов (Registry.remove_reference)."""
     if name not in DICTS:
         raise KeyError(f"нет такого справочника: {name!r}")
     if value not in DICTS[name]:
@@ -74,20 +78,32 @@ def remove_reference(name, value):
 def make_shipment(shipment_id, date, product, volume, destination,
                   transport, status):
     """Создаёт запись-dict и проверяет значения по пополняемым справочникам."""
+    if not isinstance(date, str):
+        raise ValueError("дата должна быть строкой ГГГГ-ММ-ДД")
+    try:
+        datetime.strptime(date, DATE_FMT)
+    except ValueError as exc:
+        raise ValueError(f"некорректная дата (ожидается ГГГГ-ММ-ДД): {date!r}") from exc
+
     if product not in PRODUCTS:
         raise ValueError(f"нефтепродукт не из справочника: {product!r}")
     if status not in STATUSES:
         raise ValueError(f"статус не из справочника: {status!r}")
     if transport not in TRANSPORT:
         raise ValueError(f"транспорт не из справочника: {transport!r}")
-    if not (0 < volume <= 100_000):
+    if not math.isfinite(volume) or not (0 < volume <= 100_000):
         raise ValueError(f"объём вне диапазона (0; 100000]: {volume}")
+
+    clean_dest = destination.strip() if isinstance(destination, str) else ""
+    if not clean_dest:
+        raise ValueError("пункт назначения не может быть пустым")
+
     return {
         "id": int(shipment_id),
-        "date": date,  # ISO-строка YYYY-MM-DD
+        "date": date,
         "product": product,
         "volume": float(volume),
-        "destination": destination.strip(),
+        "destination": clean_dest,
         "transport": transport,
         "status": status,
     }

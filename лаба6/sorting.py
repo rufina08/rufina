@@ -1,4 +1,4 @@
-"""Сортировка множества id по полю записи и направлению."""
+"""Сортировка множества id по полю записи и бинарный поиск."""
 
 KEYS = {"id", "date", "product", "volume", "destination", "transport", "status"}
 
@@ -10,25 +10,22 @@ def sort_ids(reg, ids, key="date", reverse=False):
 
 
 def sort_by_keys(reg, ids, *keys, reverse=False):
-    # Улучшенная сортировка (5.2 №7): кортеж значений + id как тай-брейк,
-    # чтобы при равных первых ключах порядок был детерминированным и после
-    # перезапуска. Все ключи проверяются ДО начала сортировки.
+    """Сортировка по нескольким полям с детерминированным тай-брейком по id."""
     for k in keys:
         if k not in KEYS:
             raise ValueError(f"неизвестный ключ сортировки: {k!r}")
     keys = list(keys)
     if "id" not in keys:
         keys.append("id")
-    return sorted(ids, key=lambda sid: tuple(reg.records[sid][k] for k in keys),
-                  reverse=reverse)
+    return sorted(
+        ids,
+        key=lambda sid: tuple(reg.records[sid][k] for k in keys),
+        reverse=reverse,
+    )
 
 
 def binary_search(reg, sorted_ids, key, target):
-    # Точный поиск за O(log n) по списку id, уже отсортированному по key.
-    # Работает для дат ISO (лексикографический порядок == хронологический,
-    # DATE_FMT фиксирован — контрольный вопрос 6: при 'DD.MM.YYYY' порядок
-    # сломается, и sort_ids этого не проверяет — и не должен).
-    # Для подстроки неприменим: на «вхождении» нет полного порядка.
+    """Точный поиск за O(log n) по списку id, уже отсортированному по key."""
     lo, hi = 0, len(sorted_ids) - 1
     while lo <= hi:
         mid = (lo + hi) // 2
